@@ -4,7 +4,13 @@
 
 ![Мост с беседкой в Китае](images/china.jpg)
 
-## Скачать
+## Играть в браузере
+
+**[Открыть игру](https://crushbboy2008-debug.github.io/tihaya-tropa/)** на компьютере или телефоне, без установки.
+
+На телефоне левый палец ведёт, правый смотрит вокруг. Это облегчённая версия: графика проще и нет животных. Нужен свежий Chrome, Safari, Firefox или Edge. На настоящих телефонах её пока не проверяли.
+
+## Скачать полную версию
 
 **[Скачать игру для Windows](https://github.com/crushbboy2008-debug/tihaya-tropa/releases/latest/download/TihayaTropa.zip)** (около 1,4 ГБ)
 
