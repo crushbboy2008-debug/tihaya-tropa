@@ -4,10 +4,15 @@ import { REGIONS, SURF, SURF_IDS, LEAF, LEAF_IDS, rockKind } from './mats.js';
 export const V = '1';
 
 // ---------------------------------------------------------------- files
-export async function getBytes(url, on) {
-  const r = await fetch(url); if (!r.ok) throw new Error('не загрузился файл ' + url); const n = +r.headers.get('content-length') || 0; if (!r.body || !r.body.getReader) { const b = new Uint8Array(await r.arrayBuffer()); on && on(1); return b; }
-  const rd = r.body.getReader(), L = []; let k = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; L.push(value); k += value.length; on && n && on(Math.min(1, k / n)); } const o = new Uint8Array(k); let p = 0; for (const c of L) { o.set(c, p); p += c.length; } on && on(1); return o;
+// a few at a time, and once more when the server or the connection stumbles
+let going = 0; const line = [], pause = ms => new Promise(r => setTimeout(r, ms));
+async function load(url, read) {
+  for (let i = 0; ; i++) { if (going >= 8) await new Promise(r => line.push(r)); going++; let stop = false; try { const r = await fetch(url); if (!r.ok) { stop = r.status < 500 && r.status !== 408 && r.status !== 429; throw new Error('status ' + r.status); } return await read(r); } catch (e) { if (stop || i >= 5) throw new Error('не загрузился файл ' + url + ' (' + (e.message || e) + ')'); } finally { going--; if (line.length) line.shift()(); } await pause(350 * 2 ** i * (.8 + Math.random() * .4)); }
 }
+export const getBytes = (url, on) => load(url, async r => {
+  const n = +r.headers.get('content-length') || 0; if (!r.body || !r.body.getReader) { const b = new Uint8Array(await r.arrayBuffer()); on && on(1); return b; }
+  const rd = r.body.getReader(), L = []; let k = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; L.push(value); k += value.length; on && n && on(Math.min(1, k / n)); } const o = new Uint8Array(k); let p = 0; for (const c of L) { o.set(c, p); p += c.length; } on && on(1); return o;
+});
 // gzip: the browser's own decoder, or a small inflate for older phones
 export async function gunzip(b) {
   if (b[0] !== 31 || b[1] !== 139) return b; if (typeof DecompressionStream !== 'undefined') return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
@@ -18,7 +23,7 @@ export async function gunzip(b) {
   for (let last = 0; !last;) { last = bits(1); const t = bits(2); if (t === 0) { bb = bn = 0; const n = b[p] | b[p + 1] << 8; p += 4; o.set(b.subarray(p, p + n), q); p += n; q += n; continue; } let A, D; if (t === 1) { const l = []; for (let i = 0; i < 288; i++) l.push(i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8); A = huff(l); D = huff(new Array(30).fill(5)); } else { const nl = bits(5) + 257, nd = bits(5) + 1, nc = bits(4) + 4, cl = new Array(19).fill(0); for (let i = 0; i < nc; i++) cl[[16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15][i]] = bits(3); const h = huff(cl), l = []; while (l.length < nl + nd) { const s = sym(h); if (s < 16) l.push(s); else { const v = s === 16 ? l[l.length - 1] : 0; let n = s === 16 ? 3 + bits(2) : s === 17 ? 3 + bits(3) : 11 + bits(7); while (n--) l.push(v); } } A = huff(l.slice(0, nl)); D = huff(l.slice(nl)); }
     for (;;) { const s = sym(A); if (s < 256) o[q++] = s; else if (s === 256) break; else { let n = LB[s - 257] + bits(LX[s - 257]); const d = sym(D), k = DB[d] + bits(d < 2 ? 0 : (d >> 1) - 1); while (n--) { o[q] = o[q - k]; q++; } } } } return o;
 }
-const loadImg = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error('не загрузилась картинка ' + url); const b = await r.blob(); try { return await createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); } catch { return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(b); }); } };
+const loadImg = async (url) => { const b = await load(url, r => r.blob()); try { return await createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); } catch { return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(b); }); } };
 let cv = null; const canvas = (w, h) => { if (!cv) { cv = document.createElement('canvas'); cv.g = cv.getContext('2d', { willReadFrequently: true }); } cv.width = w; cv.height = h; return cv.g; };
 const cache = new Map();
 export async function texArray(names, size, srgb, on) { // several pictures -> one array texture; leaves come as colour | alpha side by side

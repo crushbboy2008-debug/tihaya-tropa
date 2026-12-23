@@ -3,7 +3,9 @@ import { getBytes, V } from './world.js';
 import { clamp } from './gl.js';
 
 const FILES = { menu: 'mus_menu' };
-const VOL = { music: .62, place: .55, water: .8, step: .34 };
+const VOL = { music: .62, place: .55, water: .8, step: .17 };
+// footsteps are felt more than heard: [loudness, where the brightness ends (Hz)] for every ground
+const SOFT = { grass: [1, 1250], dirt: [1, 1000], sand: [.95, 1100], stone: [.9, 850], wood: [.85, 800], snow: [.95, 1300], water: [.68, 1400] };
 
 class Track { // one sound that goes on forever: the next copy starts over the end of the last one
   constructor(S, name, vol, { over = 3, gap = 0 } = {}) { Object.assign(this, { S, name, vol, over, gap, next: -1, live: [], dead: false }); this.g = S.ctx.createGain(); this.g.gain.value = 0; this.pan = S.ctx.createStereoPanner ? S.ctx.createStereoPanner() : null; if (this.pan) { this.g.connect(this.pan); this.out = this.pan; } else this.out = this.g; }
@@ -47,7 +49,9 @@ export class Sound {
   }
   async step(kind, loud = 1) {
     if (!this.ctx || !this.soundOn || this.ctx.state !== 'running') return; const b = await this.buffer('step_' + kind); if (!b) return; let i = Math.floor(Math.random() * 6); if (i === this.lastStep) i = (i + 1) % 6; this.lastStep = i;
-    const c = this.ctx, s = c.createBufferSource(), g = c.createGain(), t = c.currentTime; s.buffer = b; s.playbackRate.value = .93 + Math.random() * .14; g.gain.setValueAtTime(VOL.step * loud * (.8 + Math.random() * .4), t); g.gain.setValueAtTime(VOL.step * loud, t + .34); g.gain.linearRampToValueAtTime(0, t + .44); s.connect(g); g.connect(this.fx); s.start(t, i * .5 + .02, .46);
+    const c = this.ctx, s = c.createBufferSource(), g = c.createGain(), lp = c.createBiquadFilter(), hp = c.createBiquadFilter(), t = c.currentTime + .005, [q, f] = SOFT[kind] || SOFT.dirt, v = VOL.step * q * loud * (.72 + Math.random() * .38);
+    s.buffer = b; s.playbackRate.value = .88 + Math.random() * .12; lp.type = 'lowpass'; lp.Q.value = -3; lp.frequency.value = f * (.85 + Math.random() * .3); hp.type = 'highpass'; hp.Q.value = -3; hp.frequency.value = 110; // no hiss, no thump
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .035); g.gain.setValueAtTime(v, t + .16); g.gain.linearRampToValueAtTime(0, t + .43); s.connect(lp); lp.connect(hp); hp.connect(g); g.connect(this.fx); s.start(t, i * .5, .46);
   }
   toggle(which, on) { this[which + 'On'] = on; const g = this[which === 'music' ? 'music' : 'fx']; if (g && g.gain) { const t = this.ctx.currentTime; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(on ? 1 : 0, t, .35); } }
 }

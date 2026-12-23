@@ -26,9 +26,9 @@ export class Walker {
     const ox = this.x, oy = this.y, n = Math.max(1, Math.ceil(Math.hypot(this.vx, this.vy) * dt / .1)); for (let i = 0; i < n; i++) if (!this.move(this.vx * dt / n, this.vy * dt / n)) { this.vx *= .5; this.vy *= .5; break; }
     const sx = this.x - ox, sy = this.y - oy, real = Math.min(7, Math.hypot(sx, sy) / Math.max(dt, 1e-4)); let [h, kind] = W.floor(this.x, this.y, this.z); this.kind = kind;
     if (this.ground && I.jump) { this.ground = false; this.vz = 4.1; this.air = 0; }
-    if (this.ground) { if (h < this.z - .55) { this.ground = false; this.vz = 0; this.air = 0; } else this.z = h; } else { this.air += dt; this.vz -= 11 * dt; this.z += this.vz * dt; if (this.z <= h && this.vz <= 0) { this.z = h; this.ground = true; if (this.air > .25) { this.land = Math.min(1, -this.vz / 6); this.foot(1.4); } } }
+    if (this.ground) { if (h < this.z - .55) { this.ground = false; this.vz = 0; this.air = 0; } else this.z = h; } else { this.air += dt; this.vz -= 11 * dt; this.z += this.vz * dt; if (this.z <= h && this.vz <= 0) { this.z = h; this.ground = true; if (this.air > .25) { this.land = Math.min(1, -this.vz / 6); this.foot(1.25); } } }
     // head
-    const go = clamp(real / WALK, 0, 1.6); if (this.ground) { const L = lerp(.78, 1.25, clamp((real - WALK) / (RUN - WALK))); this.walked += real * dt; this.phase += real * dt / L; if (this.walked > L) { this.walked = 0; this.foot(real > 3.4 ? 1.25 : 1); } }
+    const go = clamp(real / WALK, 0, 1.6); if (this.ground) { const L = lerp(1.04, 1.75, clamp((real - WALK) / (RUN - WALK))); this.walked += real * dt; this.phase += real * dt / L; if (this.walked > L) { this.walked = 0; this.foot(real > 3.4 ? 1.15 : 1); } }
     this.land = ease(this.land, 0, 7, dt); this.landA = ease(this.landA, this.land, 16, dt); this.sitA = ease(this.sitA, this.sit ? 1 : 0, 2.4, dt); this.bob = ease(this.bob, this.ground ? go : 0, 5, dt); this.zoomA = ease(this.zoomA, I.zoom, 4, dt);
     this.eye = this.eye === null || Math.abs(this.eye - this.z) > 3 ? this.z : ease(this.eye, this.z, this.ground ? 13 : 40, dt);
     const p = this.phase * Math.PI, side = Math.sin(p) * .013 * this.bob, up = Math.sin(p * 2) * .015 * this.bob + Math.sin(this.clock * 1.25) * .0045;
